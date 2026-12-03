@@ -3,6 +3,7 @@ import { findingCount } from "../counts";
 import { labelForRecordType } from "../config";
 import { recordTypesFromRuns } from "../setupRows";
 import { StatusBadge } from "./badges";
+import { HashLink } from "./HashLink";
 import { ErrorNote, LoadingNote } from "./notices";
 
 function displayTime(value) {
@@ -62,13 +63,17 @@ export function RunHistory({ api }) {
           <tbody>
             {runs.length === 0 ? (
               <tr>
-                <td colSpan={5 + typeColumns.length}>No runs yet.</td>
+                <td colSpan={5 + typeColumns.length}>
+                  <p className="bspre-empty" role="status">
+                    No runs yet.
+                  </p>
+                </td>
               </tr>
             ) : (
               runs.map((run) => (
                 <tr key={run.id}>
                   <td>
-                    <a href={`#/runs/${encodeURIComponent(run.id)}`}>{run.id}</a>
+                    <HashLink to={`/runs/${encodeURIComponent(run.id)}`}>{run.id}</HashLink>
                   </td>
                   <td>
                     <StatusBadge status={run.status} partial={run.partial} />

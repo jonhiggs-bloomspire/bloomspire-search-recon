@@ -44,6 +44,38 @@ test("filters by type, check, and id", async () => {
   expect(screen.getByRole("row", { name: /1-OPP07/ })).toHaveTextContent("Opportunity");
 });
 
+test("shows a filter message when no findings match", async () => {
+  const user = userEvent.setup();
+  const api = {
+    getRun: async () => ({ recordTypes: ["Individual"], runConfig: [] }),
+    getFindings: async (_runId, query) => {
+      const matched = query.filters.id
+        ? []
+        : [{ id: "1-IND10", recordType: "Individual", check: "siebel_only", name: "Ada" }];
+      return { findings: matched, total: matched.length, page: 1, pageSize: 5 };
+    },
+  };
+  render(<FindingsDetail api={api} runId="RUN-9" pageSize={5} />);
+  expect(await screen.findByText("Ada")).toBeInTheDocument();
+  await user.type(screen.getByLabelText("Id"), "missing");
+  await user.click(screen.getByRole("button", { name: "Apply" }));
+  expect(await screen.findByText("No findings match this filter.")).toBeInTheDocument();
+});
+
+test("shows no findings yet when the run has none", async () => {
+  render(
+    <FindingsDetail
+      api={{
+        getRun: async () => ({ recordTypes: [], runConfig: [] }),
+        getFindings: async () => ({ findings: [], total: 0, page: 1, pageSize: 5 }),
+      }}
+      runId="RUN-9"
+      pageSize={5}
+    />
+  );
+  expect(await screen.findByText("No findings yet.")).toBeInTheDocument();
+});
+
 test("exports the applied filter", async () => {
   const user = userEvent.setup();
   const api = createMockReconApi();

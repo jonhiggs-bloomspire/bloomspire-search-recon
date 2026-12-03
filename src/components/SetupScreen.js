@@ -242,7 +242,11 @@ export function SetupScreen({ api }) {
           <tbody>
             {setups.length === 0 ? (
               <tr>
-                <td colSpan={10}>No setup rows yet.</td>
+                <td colSpan={10}>
+                  <p className="bspre-empty" role="status">
+                    No setup rows yet.
+                  </p>
+                </td>
               </tr>
             ) : (
               setups.map((row) => (

@@ -34,7 +34,13 @@ When the header is present, check Business Service Access for `BSPRE Elasticsear
 
 ## Recon tab
 
-Open the Recon tab. Start a run on one record type. Check checkpoints, findings, and the read-only Run Cfg.
+Open the Recon tab. The address bar stays on this Siebel view. Siebel sets `<base href="/siebel/">`, so a link that is only a hash loads `/siebel/#/...` and the browser leaves the view.
+
+Click Run history, open a run, then Findings and Compare. Compare two completed runs so the address hash includes `baseline` and `current`. After each click the path is still the Recon view. It does not become `/siebel/#/history` or any other `/siebel/#/...` URL.
+
+Start a run on one record type. Check checkpoints, findings, and the read-only Run Cfg.
+
+A screen with no rows says so: no setup rows yet, no runs yet, or no findings yet. A Siebel error is shown on that screen. That includes `ERROR` on HTTP 200 and the error body on HTTP 500. An empty error body falls back to `Siebel <Method> failed (<status>)`.
 
 ## Before the first real run
 

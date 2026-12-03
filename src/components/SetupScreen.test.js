@@ -34,6 +34,14 @@ function setupApi(overrides = {}) {
   return { api, saveSetup, startRun };
 }
 
+test("shows an empty setup list", async () => {
+  const { api } = setupApi({
+    getSetup: jest.fn(async () => ({ setups: [], source: "table" })),
+  });
+  render(<SetupScreen api={api} />);
+  expect(await screen.findByText("No setup rows yet.")).toBeInTheDocument();
+});
+
 test("shows unsaved built-in defaults and the active rows for a run", async () => {
   const { api } = setupApi();
   render(<SetupScreen api={api} />);
