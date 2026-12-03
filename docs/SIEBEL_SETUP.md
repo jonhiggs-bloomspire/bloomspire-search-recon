@@ -1,6 +1,6 @@
 # Siebel setup
 
-Recon is the first view on the **Administration - Elasticsearch** screen, before the existing Job Runs and Bulk Jobs views. It is content under that view tab. The physical renderer hides the applet placeholder and shows the React host in its place.
+Recon is the first view on **BSPRE Elasticsearch Job Admin Screen**, before the existing Job Runs and Bulk Jobs views. It is content under that view tab. The physical renderer hides the applet placeholder and shows the React host in its place.
 
 Copy these files to `scripts/siebel/custom/` on the Siebel server before the manifest steps:
 
@@ -11,13 +11,7 @@ The renderer define name is `siebel/custom/BloomspireSearchReconPR`. The bundle 
 
 ## Applet
 
-In Siebel Tools or Web Tools, create an applet the view can instantiate. The renderer replaces its contents.
-
-- Name: `BSPRE Elasticsearch Recon Applet`
-- Project: the Bloomspire admin project used by the other Elasticsearch admin applets
-- Class: `CSSSWEFrame`
-- Title: `Search Recon`
-- Business component: a small component that returns a row so Open UI can build the applet frame. A dedicated component `BSPRE Elasticsearch Recon` with one placeholder field is enough. The React app does not read applet fields.
+The SIF already provides the host applet `BSPRE Elasticsearch Recon Applet` (`CSSFrame` on `BSPRE Elasticsearch User`, search spec `Id = LoginId()`). No placeholder business component is needed. The renderer replaces the applet contents.
 
 The applet div id Siebel generates is `#s_<GetFullId>_div`. The renderer inserts the host after that div.
 
@@ -25,13 +19,13 @@ The applet div id Siebel generates is `#s_<GetFullId>_div`. The renderer inserts
 
 - Name: `BSPRE Elasticsearch Recon View`
 - Title / viewbar text: `Recon`
-- Business object: the same one used by the other views on Administration - Elasticsearch
+- Business object: the same one used by the other views on BSPRE Elasticsearch Job Admin Screen
 - Web template: a standard view template with one applet
 - Applet: `BSPRE Elasticsearch Recon Applet`
 
 ## Screen
 
-On the screen `Administration - Elasticsearch`, add a screen view:
+On the screen `BSPRE Elasticsearch Job Admin Screen`, add a screen view:
 
 - View: `BSPRE Elasticsearch Recon View`
 - Menu text and viewbar text: `Recon`
@@ -58,7 +52,7 @@ Type, parent category, and sequence should otherwise match the existing views on
 
 ## Responsibilities
 
-Add `BSPRE Elasticsearch Recon View` to every responsibility that already shows Job Runs and Bulk Jobs on Administration - Elasticsearch. Siebel Administrator is the usual starting point. Users without the view do not see the Recon tab.
+Add `BSPRE Elasticsearch Recon View` to every responsibility that already shows Job Runs and Bulk Jobs on BSPRE Elasticsearch Job Admin Screen. Siebel Administrator is the usual starting point. Users without the view do not see the Recon tab.
 
 ## System preference
 
@@ -76,6 +70,66 @@ Both tables use the same business columns: active flag, business component, busi
 
 The built-in defaults, used only when no setup rows are saved or none are active, are Individual / Contact, Entity / Account, and Opportunity / Opportunity. Other record types are additional setup rows. The React app does not keep its own list of record types.
 
+## Apply the recon tables to the database (Linux, Web Tools only)
+
+Web Tools has no Apply/DDL button, so tables are created with ddldict and ddlimp inside the Siebel server container. Run this after the SIF is imported and the workspace is compiled and delivered, because ddldict reads the delivered repository.
+
+SSH to the Siebel host:
+
+```bash
+ssh -i <path-to-siebel-ssh-key> opc@<siebel-host-ip>
+```
+
+Open a shell in the server container (run alone; the next lines must be typed after the container prompt appears, or they run on the host):
+
+```bash
+docker exec -it ses-ENT bash
+```
+
+Load the Siebel environment (prompt should end in `/siebel/mde/siebsrvr]#`):
+
+```bash
+cd /siebel/mde/siebsrvr
+source ./cfgenv.sh
+```
+
+Export the repository schema:
+
+```bash
+bin/ddldict /u SADMIN /p <sadmin-password> /c "ENT_DSN" /d SIEBEL /n "Siebel Repository" /f /tmp/schema.ctl /e y /a y /l /tmp/ddldict.log
+tail -5 /tmp/ddldict.log
+```
+
+Apply it (creates only missing tables, columns, and indexes):
+
+```bash
+bin/ddlimp /u SIEBEL /p <tableowner-password> /c "ENT_DSN" /f /tmp/schema.ctl /G SSE_ROLE /e N /B SIEBEL /X SIEBEL /l /tmp/ddlimp.log
+```
+
+Check the log. Expect `Creating table` lines for CX_ES_RCN_RUN, CX_ES_RCN_CHKPT, CX_ES_RCN_FIND, CX_ES_RCN_SETUP, CX_ES_RCN_RUN_CFG and `TOTAL ERRORS : 0`:
+
+```bash
+grep -iE "creating|altering|TOTAL ERRORS" /tmp/ddlimp.log
+```
+
+Verify in SQL (SQL Developer or sqlplus):
+
+```sql
+select table_name from all_tables where owner='SIEBEL' and table_name like 'CX_ES_RCN%';
+```
+
+Exit the container:
+
+```bash
+exit
+```
+
+On the host, run `docker restart ses-ENT`:
+
+```bash
+docker restart ses-ENT
+```
+
 ## After deployment
 
-Open Administration - Elasticsearch. The first tab is Recon. Job Runs and Bulk Jobs stay on the screen. Starting a run calls `BSPRE Elasticsearch Recon`. Until that service is deployed, build the bundle with `BSPRE_RECON_API=mock` only for a local demo. A production bundle should use the default Siebel client.
+Open BSPRE Elasticsearch Job Admin Screen. The first tab is Recon. Job Runs and Bulk Jobs stay on the screen. Starting a run calls `BSPRE Elasticsearch Recon`. Until that service is deployed, build the bundle with `BSPRE_RECON_API=mock` only for a local demo. A production bundle should use the default Siebel client.
