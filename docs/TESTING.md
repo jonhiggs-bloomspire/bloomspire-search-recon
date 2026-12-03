@@ -22,6 +22,10 @@ Jest runs every `*.test.js` file in jsdom with Babel and Testing Library. `npm t
 
 `src/pr/BloomspireSearchReconPR.test.js` loads the root renderer with stubbed `SiebelAppFacade`, `SiebelJS.Extend`, and `define`. That is the same approach as the Global Search renderer tests: the AMD factory is captured and called with a fake bundle module. The applet node is `#s_<GetFullId>_div`.
 
+## Known console output
+
+jsdom prints `Not implemented: navigation` during `npm test`. That message is expected and harmless.
+
 ## Running one file
 
 ```bash

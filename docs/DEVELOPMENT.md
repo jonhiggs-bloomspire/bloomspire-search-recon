@@ -8,6 +8,8 @@
 | `npm test` | Jest once, jsdom, Testing Library |
 | `npm run build` | UMD bundle `dist/bspre-recon-bundle.js` |
 
+The Siebel server build and file copy are in [Frontend deploy](FRONTEND_DEPLOY.md).
+
 The dev server listens on port 3000. If that port is taken:
 
 ```bash

@@ -1,6 +1,6 @@
 # Open questions
 
-These need a Siebel-side answer before the business service and the repository objects are built. The UI and the contract in [SIEBEL_SERVICE.md](SIEBEL_SERVICE.md) are the current proposal.
+Deployed screen order, responsibilities, and the host applet are in [Siebel setup](SIEBEL_SETUP.md). The remaining items still need a Siebel-side answer. The UI and the contract in [SIEBEL_SERVICE.md](SIEBEL_SERVICE.md) are the current proposal.
 
 1. **View detail names.** Global Search keeps view and applet names in `SIEBEL_DETAIL_VIEWS`. This repo could not read that file. The helper currently uses Contact Detail View / Contact Form Applet, Account Detail View / Account Form Applet, and Opportunity Detail View / Opportunity Form Applet. Replace those strings if Global Search uses different ones. The URL shape stays `/siebel/app/callcenter/enu?SWECmd=GotoView`.
 
@@ -14,11 +14,11 @@ These need a Siebel-side answer before the business service and the repository o
 
 6. **Authentication.** Global Search inlines Basic credentials at build time. This app does the same, and it omits the Authorization header when `BSPRE_SIEBEL_USERNAME` is empty so an existing Siebel session can be used. Confirm which of those the Administration - Elasticsearch view should use.
 
-7. **Screen sequence.** The Recon screen view must sort before Job Runs and Bulk Jobs. The sequence numbers already stored on those screen views were not available here. Set Recon lower than both when the screen is edited.
+7. **Screen sequence.** The sequence used on the demo server is in [Siebel setup](SIEBEL_SETUP.md#screen-views).
 
-8. **Responsibilities.** The view should be added to every responsibility that already shows Job Runs and Bulk Jobs. Confirm that list. Siebel Administrator is the usual first one.
+8. **Responsibilities.** Register the views for the same responsibilities that have Job Runs. See [Siebel setup](SIEBEL_SETUP.md#responsibilities).
 
-9. **Placeholder business component.** The applet still has to instantiate so Open UI creates `#s_<GetFullId>_div`. The proposal is a small component that returns one row. Confirm which business object and component the other Elasticsearch admin views use, and whether Recon should share them.
+9. **Host applet.** `BSPRE Elasticsearch Recon Applet` is a CSSFrame on `BSPRE Elasticsearch User` with search spec `Id = LoginId()`. No placeholder business component is required. See [Siebel setup](SIEBEL_SETUP.md#screen-views).
 
 10. **Finished but incomplete.** A run is comparable only when `status` is `done` and `partial` is false. If the service can finish early and still mark `done`, it must set `partial` true so the UI refuses compare.
 
