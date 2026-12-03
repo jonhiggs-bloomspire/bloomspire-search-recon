@@ -49,6 +49,7 @@ Siebel Tools steps, the business service contract, and the manifest registration
 - [Architecture](docs/ARCHITECTURE.md)
 - [Business service contract](docs/SIEBEL_SERVICE.md)
 - [Siebel setup](docs/SIEBEL_SETUP.md)
+- [Apply the recon tables (Linux, Web Tools)](docs/SIEBEL_SETUP.md#apply-the-recon-tables-to-the-database-linux-web-tools-only)
 - [Development](docs/DEVELOPMENT.md)
 - [Testing](docs/TESTING.md)
 - [Open questions](docs/OPEN_QUESTIONS.md)
