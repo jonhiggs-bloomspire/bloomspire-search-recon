@@ -26,6 +26,8 @@ flowchart LR
 5. `EndLife` calls that unmount, removes the host, and restores the applet div.
 6. If `mount` is missing, a failed script tag is removed and the bundle URL is requested again.
 
+Manifest registration for this renderer is in [Frontend deploy](FRONTEND_DEPLOY.md#manifest).
+
 The production bundle is a webpack UMD library named `BloomspireSearchRecon`. CSS is inlined by style-loader. Every selector is under `.bspre-recon-host`, so the app does not restyle the rest of the Siebel screen.
 
 The dev server does not use that UMD entry. `npm start` loads `src/devIndex.js`, which draws a fake screen chrome (tabs Recon, Job Runs, Bulk Jobs) and mounts the same app inside the Recon tab.
