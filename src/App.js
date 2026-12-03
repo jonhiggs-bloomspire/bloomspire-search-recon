@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CompareScreen } from "./components/CompareScreen";
 import { FindingsDetail } from "./components/FindingsDetail";
+import { HashLink } from "./components/HashLink";
 import { RunHistory } from "./components/RunHistory";
 import { RunSummary } from "./components/RunSummary";
 import { SetupScreen } from "./components/SetupScreen";
@@ -23,14 +24,12 @@ export function App({ api, config }) {
   }, [route.runId]);
 
   const runId = route.runId || lastRunId;
-  const summaryHref = runId ? `#/runs/${encodeURIComponent(runId)}` : "";
-  const findingsHref = runId ? `#/runs/${encodeURIComponent(runId)}/findings` : "";
   const nav = [
-    { name: "setup", label: "Setup", href: "#/setup" },
-    { name: "history", label: "Run history", href: "#/history" },
-    { name: "summary", label: "Summary", href: summaryHref },
-    { name: "findings", label: "Findings", href: findingsHref },
-    { name: "compare", label: "Compare", href: "#/compare" },
+    { name: "setup", label: "Setup", to: "/setup" },
+    { name: "history", label: "Run history", to: "/history" },
+    { name: "summary", label: "Summary", to: runId ? `/runs/${encodeURIComponent(runId)}` : "" },
+    { name: "findings", label: "Findings", to: runId ? `/runs/${encodeURIComponent(runId)}/findings` : "" },
+    { name: "compare", label: "Compare", to: "/compare" },
   ];
 
   return (
@@ -44,10 +43,10 @@ export function App({ api, config }) {
       </header>
       <nav className="bspre-nav" aria-label="Recon">
         {nav.map((item) =>
-          item.href ? (
-            <a key={item.name} href={item.href} aria-current={route.name === item.name ? "page" : undefined}>
+          item.to ? (
+            <HashLink key={item.name} to={item.to} aria-current={route.name === item.name ? "page" : undefined}>
               {item.label}
-            </a>
+            </HashLink>
           ) : (
             <span key={item.name} className="bspre-nav-disabled" aria-disabled="true">
               {item.label}

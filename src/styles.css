@@ -199,6 +199,11 @@
   margin: 10px 0;
 }
 
+.bspre-recon-host .bspre-empty {
+  margin: 0;
+  color: #3d4f4f;
+}
+
 .bspre-recon-host .bspre-actions,
 .bspre-recon-host .bspre-toolbar,
 .bspre-recon-host .bspre-pager,

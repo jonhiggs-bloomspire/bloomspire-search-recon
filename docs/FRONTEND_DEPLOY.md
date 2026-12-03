@@ -80,3 +80,7 @@ The renderer define name is `siebel/custom/BloomspireSearchReconPR`. The bundle 
 The PR file declares the bundle as an AMD dependency, `siebel/custom/bspre-recon-bundle.js`. If `mount` is not registered, the renderer falls back to injecting a script tag for `/siebel/scripts/siebel/custom/bspre-recon-bundle.js`. The bundle does not need its own manifest entry.
 
 If the Recon tab is blank, or the console shows a 404 for the bundle, add `siebel/custom/bspre-recon-bundle.js` under Manifest Files. Then put it first on the UI object's file list, ahead of the PR file. Clear the cache and log in again.
+
+## Check navigation
+
+After the manifest steps, follow the [Recon tab](SMOKE_TEST.md#recon-tab) checks. In-app links stay on the current Siebel view. They must not send the browser to `/siebel/#/...`. A 404 at that address means a hash-only link was resolved against `<base href="/siebel/">`.

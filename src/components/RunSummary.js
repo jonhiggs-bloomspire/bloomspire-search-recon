@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { overallCounts } from "../counts";
 import { labelForRecordType } from "../config";
 import { RecordTypeBadge, StatusBadge } from "./badges";
+import { HashLink } from "./HashLink";
 import { ErrorNote, LoadingNote } from "./notices";
 import { RunConfigTable } from "./RunConfigTable";
 
@@ -85,13 +86,13 @@ export function RunSummary({ api, runId }) {
                     Resume
                   </button>
                 ) : null}
-                <a className="bspre-button-link" href={`#/runs/${encodeURIComponent(run.id)}/findings`}>
+                <HashLink className="bspre-button-link" to={`/runs/${encodeURIComponent(run.id)}/findings`}>
                   View findings
-                </a>
+                </HashLink>
                 {!run.partial && run.status === "done" ? (
-                  <a className="bspre-button-link" href={`#/compare?current=${encodeURIComponent(run.id)}`}>
+                  <HashLink className="bspre-button-link" to={`/compare?current=${encodeURIComponent(run.id)}`}>
                     Compare this run
-                  </a>
+                  </HashLink>
                 ) : null}
               </div>
             </div>

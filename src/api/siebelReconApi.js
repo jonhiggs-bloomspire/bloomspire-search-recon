@@ -41,6 +41,44 @@ function asNumber(value, fallback) {
   return Number.isFinite(number) ? number : fallback;
 }
 
+export function siebelFailureFallback(method, status) {
+  return `Siebel ${method} failed (${status})`;
+}
+
+export function siebelErrorText(body) {
+  const raw = body == null ? "" : String(body).trim();
+  if (!raw) {
+    return "";
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    if (typeof parsed === "string" && parsed.trim()) {
+      return parsed.trim();
+    }
+    const payload = unwrap(parsed);
+    if (payload && typeof payload === "object") {
+      const message = payload.ERROR != null ? payload.ERROR : payload.Error;
+      if (message != null && String(message).trim()) {
+        return String(message).trim();
+      }
+    }
+    return "";
+  } catch (error) {
+    return raw;
+  }
+}
+
+async function readResponseText(response) {
+  try {
+    if (response && typeof response.text === "function") {
+      return await response.text();
+    }
+  } catch (error) {
+    return "";
+  }
+  return "";
+}
+
 function cleanRun(run) {
   if (!run || typeof run !== "object") {
     throw new ReconApiError("Siebel returned an unreadable run.");
@@ -82,12 +120,22 @@ export function createSiebelReconApi(config = {}, deps = {}) {
     } catch (error) {
       throw new ReconApiError(`Siebel ${method} could not be reached.`);
     }
+    const body = await readResponseText(response);
     if (!response.ok) {
-      throw new ReconApiError(`Siebel ${method} failed (${response.status}).`);
+      throw new ReconApiError(siebelErrorText(body) || siebelFailureFallback(method, response.status));
     }
-    const payload = unwrap(await response.json());
-    if (payload.ERROR || payload.Error) {
-      throw new ReconApiError(String(payload.ERROR || payload.Error));
+    let parsed = {};
+    if (body && String(body).trim()) {
+      try {
+        parsed = JSON.parse(body);
+      } catch (error) {
+        throw new ReconApiError(siebelErrorText(body) || siebelFailureFallback(method, response.status));
+      }
+    }
+    const payload = unwrap(parsed);
+    const errorText = siebelErrorText(body);
+    if (errorText && payload && (payload.ERROR != null || payload.Error != null)) {
+      throw new ReconApiError(errorText);
     }
     return payload;
   }

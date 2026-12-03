@@ -1,5 +1,17 @@
 import { createSiebelReconApi, SIEBEL_SERVICE_NAME, siebelServiceUrl } from "./siebelReconApi";
 
+function responseBody(payload) {
+  return typeof payload === "string" ? payload : JSON.stringify(payload ?? null);
+}
+
+function httpResponse(payload, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    text: async () => responseBody(payload),
+  };
+}
+
 function client(payload, status = 200, config = {}) {
   const calls = [];
   const fetchImpl = jest.fn(async (url, options) => {
@@ -7,11 +19,7 @@ function client(payload, status = 200, config = {}) {
     if (payload instanceof Error) {
       throw payload;
     }
-    return {
-      ok: status >= 200 && status < 300,
-      status,
-      json: async () => payload,
-    };
+    return httpResponse(payload, status);
   });
   const api = createSiebelReconApi(
     {
@@ -81,7 +89,7 @@ test("maps start, pause, resume, findings, compare, and export", async () => {
   const calls = [];
   const fetchImpl = jest.fn(async (url, options) => {
     calls.push({ url, options });
-    return { ok: true, status: 200, json: async () => responses.shift() };
+    return httpResponse(responses.shift());
   });
   const api = createSiebelReconApi(
     { siebelBaseUrl: "/siebel/v1.0", siebelUsername: "demo-user", siebelPassword: "redacted-value" },
@@ -167,7 +175,7 @@ test("loads setup, saves rows, and starts from the active setup", async () => {
   const calls = [];
   const fetchImpl = jest.fn(async (url, options) => {
     calls.push({ url, options });
-    return { ok: true, status: 200, json: async () => responses.shift() };
+    return httpResponse(responses.shift());
   });
   const api = createSiebelReconApi(
     { siebelBaseUrl: "/siebel/v1.0", siebelUsername: "demo-user", siebelPassword: "redacted-value" },
@@ -215,9 +223,17 @@ test("loads setup, saves rows, and starts from the active setup", async () => {
 
 test("surfaces HTTP failures and Siebel ERROR text", async () => {
   const failed = client({}, 503);
-  await expect(failed.api.getRun("RUN-1")).rejects.toThrow(/GetRun failed \(503\)/);
+  await expect(failed.api.getRun("RUN-1")).rejects.toThrow("Siebel GetRun failed (503)");
   const errored = client({ ERROR: "The run is locked." });
   await expect(errored.api.resumeRun("RUN-1")).rejects.toThrow("The run is locked.");
+  const wrapped = client({ body: { ERROR: "Checkpoint write failed." } });
+  await expect(wrapped.api.listRuns()).rejects.toThrow("Checkpoint write failed.");
+  const plain = client("Method ListRuns is not allowed.", 500);
+  await expect(plain.api.listRuns()).rejects.toThrow("Method ListRuns is not allowed.");
+  const jsonError = client(JSON.stringify({ ERROR: "The run is locked." }), 500);
+  await expect(jsonError.api.pauseRun("RUN-1")).rejects.toThrow("The run is locked.");
+  const empty = client("", 500);
+  await expect(empty.api.getSetup()).rejects.toThrow("Siebel GetSetup failed (500)");
   const dropped = client(new Error("socket closed"));
   await expect(dropped.api.listRuns()).rejects.toThrow(/could not be reached/);
 });

@@ -10,6 +10,13 @@ function display(value) {
   return value ? value : "—";
 }
 
+function findingsEmptyMessage(filters) {
+  if (filters.recordType || filters.check || filters.id) {
+    return "No findings match this filter.";
+  }
+  return "No findings yet.";
+}
+
 export function FindingsDetail({ api, runId, pageSize = 10, appBase = "" }) {
   const [recordType, setRecordType] = useState("");
   const [check, setCheck] = useState("");
@@ -147,7 +154,11 @@ export function FindingsDetail({ api, runId, pageSize = 10, appBase = "" }) {
             <tbody>
               {result.findings.length === 0 ? (
                 <tr>
-                  <td colSpan={6}>No findings match this filter.</td>
+                  <td colSpan={6}>
+                    <p className="bspre-empty" role="status">
+                      {findingsEmptyMessage(filters)}
+                    </p>
+                  </td>
                 </tr>
               ) : (
                 result.findings.map((finding) => {
