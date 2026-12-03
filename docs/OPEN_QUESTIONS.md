@@ -12,7 +12,7 @@ Deployed screen order, responsibilities, and the host applet are in [Siebel setu
 
 5. **Pause boundary.** The proposal is that pause and resume take effect on the next chunk boundary, not in the middle of a chunk. Confirm that the service can stop there and continue from `lastCheckpoint`.
 
-6. **Authentication.** Global Search inlines Basic credentials at build time. This app does the same, and it omits the Authorization header when `BSPRE_SIEBEL_USERNAME` is empty so an existing Siebel session can be used. Confirm which of those the Administration - Elasticsearch view should use.
+6. **Authentication.** Webpack inlines Basic credentials at build time. When `BSPRE_SIEBEL_USERNAME` is empty, the client sends no Authorization header and GetSetup returns 403. Build with credentials as in [Build with Siebel credentials](FRONTEND_DEPLOY.md#build-with-siebel-credentials).
 
 7. **Screen sequence.** The sequence used on the demo server is in [Siebel setup](SIEBEL_SETUP.md#screen-views).
 

@@ -22,6 +22,16 @@ On a fresh install the response Source is `seed`. `CX_ES_RCN_SETUP` is empty, an
 
 The response is `Runs: []`.
 
+## 403 on GetSetup
+
+GetSetup returns 403 Forbidden when Siebel REST rejects the call.
+
+Check the GetSetup request. It needs an `Authorization: Basic` header.
+
+When that header is missing, the bundle was built with an empty `BSPRE_SIEBEL_USERNAME`, so the client sends no Authorization header. Rebuild with credentials. See [Build with Siebel credentials](FRONTEND_DEPLOY.md#build-with-siebel-credentials).
+
+When the header is present, check Business Service Access for `BSPRE Elasticsearch Recon`. The responsibility needs methods ListRuns, GetRun, GetSetup, SaveSetup, StartRun, PauseRun, ResumeRun, GetFindings, CompareRuns, and ExportCsv. Then Clear Cache.
+
 ## Recon tab
 
 Open the Recon tab. Start a run on one record type. Check checkpoints, findings, and the read-only Run Cfg.

@@ -20,7 +20,7 @@ Ordered checklist for the recon feature, as deployed on the demo server on 2026-
 
 9. **REST access.** Grant REST access to the business service `BSPRE Elasticsearch Recon` and its public methods. Use the same responsibilities as `BSPRE Elasticsearch Query Index`. [Siebel setup](SIEBEL_SETUP.md#rest-access).
 
-10. **Build.** On the developer Mac, with Node 22 or newer, update `dev` from `origin` and run `npm ci`, `npm test`, and `npm run build`. Do not set `BSPRE_RECON_API=mock`. [Frontend deploy](FRONTEND_DEPLOY.md#build).
+10. **Build.** On the developer Mac, with Node 22 or newer, update `dev` from `origin` and run `npm ci` and `npm test`. Then run `BSPRE_SIEBEL_USERNAME=SADMIN BSPRE_SIEBEL_PASSWORD=<sadmin-pwd> npm run build`. Do not set `BSPRE_RECON_API=mock`. Do not commit the password. [Build with Siebel credentials](FRONTEND_DEPLOY.md#build-with-siebel-credentials).
 
 11. **Copy the files.** From the repo folder, copy `BloomspireSearchReconPR.js` and `dist/bspre-recon-bundle.js` to `/siebel/persistent/ENT/SFS/webapps/siebel/scripts/siebel/custom` on the Siebel host. That host folder is shared with the container web root. A later deploy is the same copy and a hard refresh. [Frontend deploy](FRONTEND_DEPLOY.md#copy-the-files).
 

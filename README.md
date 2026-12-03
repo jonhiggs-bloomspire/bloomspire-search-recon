@@ -21,8 +21,10 @@ Open the dev server (port 3000). It uses the mock client and shows a MOCK DATA t
 
 ```bash
 npm test
-npm run build
+BSPRE_SIEBEL_USERNAME=SADMIN BSPRE_SIEBEL_PASSWORD=<sadmin-pwd> npm run build
 ```
+
+Webpack inlines `BSPRE_SIEBEL_USERNAME` and `BSPRE_SIEBEL_PASSWORD` at build time. `<sadmin-pwd>` is a placeholder. Do not commit the password. The production bundle sends a Basic Authorization header only when a username was set at build time. See [Build with Siebel credentials](docs/FRONTEND_DEPLOY.md#build-with-siebel-credentials).
 
 `npm run build` writes `dist/bspre-recon-bundle.js`. Production defaults to the Siebel client. Dev defaults to the mock.
 

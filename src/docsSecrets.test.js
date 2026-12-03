@@ -116,3 +116,29 @@ test("relative markdown links in README and docs point at files", () => {
   expect(checked).toBeGreaterThan(0);
   expect(missing).toEqual([]);
 });
+
+test("frontend deploy names the Siebel user and keeps the password a placeholder", () => {
+  const deploy = fs.readFileSync(path.join(ROOT, "docs/FRONTEND_DEPLOY.md"), "utf8");
+  const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
+  const checklist = fs.readFileSync(path.join(ROOT, "docs/DEPLOYMENT.md"), "utf8");
+  const smoke = fs.readFileSync(path.join(ROOT, "docs/SMOKE_TEST.md"), "utf8");
+
+  expect(deploy).toContain("BSPRE_SIEBEL_USERNAME");
+  expect(deploy).toContain("## Build with Siebel credentials");
+  expect(deploy).toContain("BSPRE_SIEBEL_PASSWORD=<sadmin-pwd>");
+
+  [deploy, readme, checklist].forEach((text) => {
+    expect(text).not.toContain("\u2014");
+    const assignments = text.match(/BSPRE_SIEBEL_PASSWORD=[^\s`]+/g) || [];
+    expect(assignments.length).toBeGreaterThan(0);
+    assignments.forEach((assignment) => {
+      expect(assignment).toMatch(/^BSPRE_SIEBEL_PASSWORD=<[^>]+>$/);
+    });
+  });
+  expect(smoke).not.toContain("\u2014");
+
+  expect(readme).toContain("docs/FRONTEND_DEPLOY.md#build-with-siebel-credentials");
+  expect(checklist).toContain("FRONTEND_DEPLOY.md#build-with-siebel-credentials");
+  expect(smoke).toMatch(/Authorization:\s*Basic/);
+  expect(smoke).toContain("403");
+});
