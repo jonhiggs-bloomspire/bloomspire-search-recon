@@ -11,14 +11,38 @@ The clone's remote is `origin`. There is no `upstream` remote.
 ```bash
 cd <path-to-bloomspire-search-recon>
 git fetch origin && git checkout dev && git pull origin dev
-npm ci && npm test && npm run build
+npm ci && npm test
 ```
 
-Do not set `BSPRE_RECON_API=mock` for a Siebel build. The production build uses the Siebel client.
+Then build with Siebel credentials. The command is in [Build with Siebel credentials](#build-with-siebel-credentials).
+
+Do not set `BSPRE_RECON_API=mock` for a Siebel build. When `BSPRE_RECON_API` is unset, the production build uses the Siebel client.
 
 The build writes `dist/bspre-recon-bundle.js`.
 
 `npm test` can print a jsdom console error, `Not implemented: navigation`. That error is expected and harmless. See [Testing](TESTING.md#known-console-output).
+
+## Build with Siebel credentials
+
+The production bundle calls the Siebel REST business service `BSPRE Elasticsearch Recon`. Webpack inlines `BSPRE_SIEBEL_USERNAME` and `BSPRE_SIEBEL_PASSWORD` at build time. `src/api/siebelReconApi.js` sends an `Authorization: Basic` header only when a username is set. When the username is empty, no Authorization header is sent, and Siebel REST returns 403 Forbidden on GetSetup.
+
+```bash
+BSPRE_SIEBEL_USERNAME=SADMIN BSPRE_SIEBEL_PASSWORD=<sadmin-pwd> npm run build
+```
+
+`<sadmin-pwd>` is a placeholder. Do not commit the password. The password is readable in `dist/bspre-recon-bundle.js`, so do not commit `dist` either.
+
+`npm run build` runs webpack in production mode. `webpack.config.js` inlines these variables with `DefinePlugin`. The default applies when the variable is unset or empty.
+
+| Variable | Default |
+| --- | --- |
+| `BSPRE_RECON_API` | `siebel` for a production build (`npm run build`). `mock` for a development build (`npm start`). |
+| `BSPRE_SIEBEL_BASE_URL` | `/siebel/v1.0` |
+| `BSPRE_SIEBEL_APP_BASE` | Empty. Detail links stay on `/siebel/app/callcenter/enu`. |
+| `BSPRE_SIEBEL_USERNAME` | Empty. The client sends no Authorization header. |
+| `BSPRE_SIEBEL_PASSWORD` | Empty. |
+
+Set `BSPRE_SIEBEL_USERNAME` and `BSPRE_SIEBEL_PASSWORD` on every Siebel build. Leave `BSPRE_RECON_API` unset so the production default `siebel` is used.
 
 ## Copy the files
 
