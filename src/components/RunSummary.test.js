@@ -273,10 +273,11 @@ test("disables Refresh while a refresh or pause is in flight", async () => {
   render(<RunSummary api={summaryApi(getRun, { pauseRun })} runId="RUN-1" />);
   await flush();
 
-  const refreshing = screen.getByRole("button", { name: "Refreshing…" });
-  expect(refreshing).toBeDisabled();
-  expect(refreshing).toHaveAttribute("aria-busy", "true");
-  fireEvent.click(refreshing);
+  const pendingRefresh = screen.getByRole("button", { name: "Refresh" });
+  expect(pendingRefresh).toBeDisabled();
+  expect(pendingRefresh).toHaveAttribute("aria-busy", "true");
+  expect(screen.queryByRole("button", { name: "Refreshing…" })).not.toBeInTheDocument();
+  fireEvent.click(pendingRefresh);
   await act(async () => {
     jest.advanceTimersByTime(RUN_REFRESH_MS * 4);
   });
@@ -291,12 +292,31 @@ test("disables Refresh while a refresh or pause is in flight", async () => {
   expect(refresh).toBeEnabled();
   expect(refresh).toHaveAttribute("aria-busy", "false");
 
+  let resolveManual;
+  getRun.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveManual = resolve;
+      })
+  );
+  fireEvent.click(refresh);
+  const refreshing = screen.getByRole("button", { name: "Refreshing…" });
+  expect(refreshing).toBeDisabled();
+  expect(refreshing).toHaveAttribute("aria-busy", "true");
+  await act(async () => {
+    resolveManual(running);
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+  expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled();
+
   fireEvent.click(screen.getByRole("button", { name: "Pause" }));
   const busyRefresh = screen.getByRole("button", { name: "Refresh" });
   expect(busyRefresh).toBeDisabled();
   expect(busyRefresh).toHaveAttribute("aria-busy", "true");
   fireEvent.click(busyRefresh);
-  expect(getRun).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("button", { name: "Refreshing…" })).not.toBeInTheDocument();
+  expect(getRun).toHaveBeenCalledTimes(2);
 
   await act(async () => {
     resolvePause(paused);
@@ -336,6 +356,10 @@ test("ignores a stale refresh after pause", async () => {
     jest.advanceTimersByTime(RUN_REFRESH_MS);
   });
   expect(getRun).toHaveBeenCalledTimes(2);
+  const duringPoll = screen.getByRole("button", { name: "Refresh" });
+  expect(duringPoll).toBeDisabled();
+  expect(duringPoll).toHaveAttribute("aria-busy", "true");
+  expect(screen.queryByRole("button", { name: "Refreshing…" })).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Pause" }));
   await flush();
@@ -353,6 +377,71 @@ test("ignores a stale refresh after pause", async () => {
   expect(screen.queryByText("stale failure")).not.toBeInTheDocument();
   expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
   expect(getRun).toHaveBeenCalledTimes(2);
+});
+
+test("loads the new run when pause is still in flight", async () => {
+  jest.useFakeTimers();
+  let resolvePause;
+  const running = sampleRun({
+    id: "RUN-A",
+    status: "running",
+    partial: true,
+    chunksDone: 1,
+    chunksTotal: 8,
+    endedAt: null,
+  });
+  const next = sampleRun({
+    id: "RUN-B",
+    status: "done",
+    partial: false,
+    chunksDone: 8,
+    chunksTotal: 8,
+    endedAt: "11/12/2026 4:00:00 PM",
+    startedBy: "M. Patel",
+  });
+  const getRun = jest.fn((id) => Promise.resolve(id === "RUN-B" ? next : running));
+  const pauseRun = jest.fn(
+    () =>
+      new Promise((resolve) => {
+        resolvePause = resolve;
+      })
+  );
+  const api = summaryApi(getRun, { pauseRun });
+  const { rerender } = render(<RunSummary api={api} runId="RUN-A" />);
+  await flush();
+  expect(screen.getByText("RUN-A")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+  expect(pauseRun).toHaveBeenCalledWith("RUN-A");
+  expect(screen.getByRole("button", { name: "Refresh" })).toBeDisabled();
+
+  rerender(<RunSummary api={api} runId="RUN-B" />);
+  await flush();
+  expect(screen.getByText("RUN-B")).toBeInTheDocument();
+  expect(screen.queryByText("Loading run…")).not.toBeInTheDocument();
+  expect(screen.getByText("M. Patel")).toBeInTheDocument();
+  expect(getRun).toHaveBeenCalledWith("RUN-B");
+  expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled();
+
+  await act(async () => {
+    resolvePause(
+      sampleRun({
+        id: "RUN-A",
+        status: "paused",
+        partial: true,
+        chunksDone: 1,
+        chunksTotal: 8,
+        endedAt: null,
+        errorMessage: "stale pause",
+      })
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+  expect(screen.getByText("RUN-B")).toBeInTheDocument();
+  expect(screen.queryByText("RUN-A")).not.toBeInTheDocument();
+  expect(screen.queryByText("stale pause")).not.toBeInTheDocument();
+  expect(screen.queryByText("Loading run…")).not.toBeInTheDocument();
 });
 
 test("stops polling when the summary unmounts", async () => {

@@ -28,25 +28,23 @@ export function RunSummary({ api, runId }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [refreshedAt, setRefreshedAt] = useState(null);
   const requestIdRef = useRef(0);
   const runIdRef = useRef(runId);
-  const runRef = useRef(null);
   const inFlightRef = useRef(false);
   const busyRef = useRef(false);
 
   runIdRef.current = runId;
-  runRef.current = run;
   const status = run && run.id === runId ? run.status : "";
 
   const applyRun = useCallback((next) => {
-    runRef.current = next;
     setRun(next);
     setError("");
     setRefreshedAt(new Date());
   }, []);
 
-  const load = useCallback(() => {
+  const load = useCallback((manual = false) => {
     if (inFlightRef.current || busyRef.current) {
       return;
     }
@@ -54,6 +52,9 @@ export function RunSummary({ api, runId }) {
     const requestId = ++requestIdRef.current;
     inFlightRef.current = true;
     setLoading(true);
+    if (manual) {
+      setRefreshing(true);
+    }
     api
       .getRun(requestedId)
       .then((next) => {
@@ -72,6 +73,7 @@ export function RunSummary({ api, runId }) {
         if (requestId === requestIdRef.current) {
           inFlightRef.current = false;
           setLoading(false);
+          setRefreshing(false);
         }
       });
   }, [api, applyRun]);
@@ -80,12 +82,15 @@ export function RunSummary({ api, runId }) {
     setRun(null);
     setError("");
     setRefreshedAt(null);
-    runRef.current = null;
+    setBusy(false);
+    setRefreshing(false);
+    busyRef.current = false;
     inFlightRef.current = false;
     load();
     return () => {
       requestIdRef.current += 1;
       inFlightRef.current = false;
+      busyRef.current = false;
     };
   }, [api, runId, load]);
 
@@ -94,7 +99,7 @@ export function RunSummary({ api, runId }) {
       return undefined;
     }
     const timer = setInterval(() => {
-      load();
+      load(false);
     }, RUN_REFRESH_MS);
     return () => {
       clearInterval(timer);
@@ -107,6 +112,7 @@ export function RunSummary({ api, runId }) {
     inFlightRef.current = false;
     busyRef.current = true;
     setLoading(false);
+    setRefreshing(false);
     setBusy(true);
     setError("");
     try {
@@ -120,10 +126,6 @@ export function RunSummary({ api, runId }) {
         return;
       }
       setError(err.message);
-      setRun((current) => {
-        runRef.current = current;
-        return current;
-      });
     } finally {
       if (requestId === requestIdRef.current) {
         busyRef.current = false;
@@ -133,7 +135,7 @@ export function RunSummary({ api, runId }) {
   }
 
   function onRefresh() {
-    load();
+    load(true);
   }
 
   const showProgress = run && (run.status === "running" || run.status === "paused");
@@ -145,7 +147,7 @@ export function RunSummary({ api, runId }) {
         <h2>Run summary</h2>
         <div className="bspre-actions">
           <button type="button" onClick={onRefresh} disabled={busy || loading} aria-busy={busy || loading}>
-            {loading ? "Refreshing…" : "Refresh"}
+            {refreshing ? "Refreshing…" : "Refresh"}
           </button>
         </div>
       </div>
