@@ -50,7 +50,12 @@ test("shows unsaved built-in defaults and the active rows for a run", async () =
   expect(screen.getByRole("row", { name: /Individual/ })).toHaveTextContent("All records");
   expect(screen.getByRole("checkbox", { name: "Individual (Contact)" })).toBeChecked();
   expect(screen.getByLabelText("Stale tolerance in seconds")).toHaveValue(0);
-  expect(screen.getByText(/time zones must match/)).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      /Siebel and search index timestamps are compared as clock times, so the time zones must match\./
+    )
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/Elasticsearch/)).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /delete/i })).not.toBeInTheDocument();
 });
 
