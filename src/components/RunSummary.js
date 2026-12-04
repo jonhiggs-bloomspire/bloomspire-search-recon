@@ -237,7 +237,7 @@ export function RunSummary({ api, runId }) {
               </div>
             </dl>
             <p className="bspre-note">
-              Siebel and Elasticsearch timestamps are compared as clock times. The time zones must match.
+              Siebel and search index timestamps are compared as clock times, so the time zones must match.
             </p>
           </div>
           <h3>Run config</h3>

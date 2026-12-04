@@ -10,7 +10,7 @@ import { draftFromSetup, emptySetupDraft, searchSpecText } from "../setupRows";
 import { ErrorNote, LoadingNote } from "./notices";
 
 const TIME_ZONE_NOTE =
-  "A record is stale when Siebel's last updated time is newer than the search index last updated time by more than this many seconds. Siebel and Elasticsearch timestamps are compared as clock times, so the time zones must match.";
+  "A record is stale when Siebel's last updated time is newer than the search index last updated time by more than this many seconds. Siebel and search index timestamps are compared as clock times, so the time zones must match.";
 
 const SEED_NOTE = "These are built-in defaults that have not been saved yet.";
 

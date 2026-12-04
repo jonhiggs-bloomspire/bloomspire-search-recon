@@ -63,7 +63,12 @@ test("shows completed counts and hides compare for a partial run", async () => {
   expect(config).toHaveTextContent("5m");
   expect(screen.getByRole("heading", { name: "Run config" })).toBeInTheDocument();
   expect(screen.getByRole("row", { name: /Overall/ })).toHaveTextContent("262");
-  expect(screen.getByText(/time zones must match/)).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      /Siebel and search index timestamps are compared as clock times, so the time zones must match\./
+    )
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/Elasticsearch/)).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "View findings" })).toHaveAttribute(
     "href",
     "#/runs/RUN-1042/findings"
