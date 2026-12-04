@@ -56,9 +56,7 @@ export function RunHistory({ api }) {
       if (!mountedRef.current) {
         return;
       }
-      setRuns((current) =>
-        (current || []).map((item) => (item.id === runId ? JSON.parse(JSON.stringify(updated)) : item))
-      );
+      setRuns((current) => (current || []).map((item) => (item.id === runId ? updated : item)));
       const next = await api.listRuns();
       if (!mountedRef.current) {
         return;

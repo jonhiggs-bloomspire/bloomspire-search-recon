@@ -212,7 +212,7 @@ test("polls every 5 seconds while running and stops when the run is done", async
   expect(getRun).toHaveBeenCalledTimes(3);
 });
 
-test("polls while paused and stops when the run is in error", async () => {
+test("does not poll while paused and polls after resume", async () => {
   jest.useFakeTimers();
   const paused = sampleRun({
     status: "paused",
@@ -222,49 +222,61 @@ test("polls while paused and stops when the run is in error", async () => {
     endedAt: null,
     lastCheckpoint: "Entity 1-ENT30",
   });
-  const errored = sampleRun({
-    status: "error",
-    partial: true,
-    chunksDone: 3,
-    chunksTotal: 10,
-    endedAt: "11/12/2026 6:00:00 PM",
-    errorMessage: "checkpoint could not be saved",
-  });
-  const getRun = jest.fn().mockResolvedValueOnce(paused).mockResolvedValueOnce(errored);
-  render(<RunSummary api={summaryApi(getRun)} runId="RUN-1" />);
+  const running = sampleRun({ status: "running", partial: true, chunksDone: 3, chunksTotal: 10, endedAt: null });
+  const later = sampleRun({ status: "running", partial: true, chunksDone: 6, chunksTotal: 10, endedAt: null });
+  const getRun = jest.fn().mockResolvedValueOnce(paused).mockResolvedValueOnce(later);
+  const resumeRun = jest.fn(async () => running);
+  render(<RunSummary api={summaryApi(getRun, { resumeRun })} runId="RUN-1" />);
   await flush();
   expect(screen.getByRole("button", { name: "Resume" })).toBeInTheDocument();
   expect(getRun).toHaveBeenCalledTimes(1);
 
   await act(async () => {
-    jest.advanceTimersByTime(RUN_REFRESH_MS);
+    jest.advanceTimersByTime(RUN_REFRESH_MS * 3);
+  });
+  expect(getRun).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+  await flush();
+  expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+  expect(getRun).toHaveBeenCalledTimes(1);
+
+  await act(async () => {
+    jest.advanceTimersByTime(RUN_REFRESH_MS - 1);
+  });
+  expect(getRun).toHaveBeenCalledTimes(1);
+
+  await act(async () => {
+    jest.advanceTimersByTime(1);
   });
   await flush();
   expect(getRun).toHaveBeenCalledTimes(2);
-  expect(screen.getByRole("alert")).toHaveTextContent("checkpoint could not be saved");
-  expect(screen.queryByRole("button", { name: "Resume" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Pause" })).not.toBeInTheDocument();
-
-  await act(async () => {
-    jest.advanceTimersByTime(RUN_REFRESH_MS * 3);
-  });
-  expect(getRun).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "6");
 });
 
-test("does not stack overlapping refresh requests", async () => {
+test("disables Refresh while a refresh or pause is in flight", async () => {
   jest.useFakeTimers();
   let resolveRun;
+  let resolvePause;
+  const running = sampleRun({ status: "running", partial: true, chunksDone: 1, chunksTotal: 8, endedAt: null });
+  const paused = sampleRun({ status: "paused", partial: true, chunksDone: 1, chunksTotal: 8, endedAt: null });
   const pending = new Promise((resolve) => {
     resolveRun = resolve;
   });
-  const running = sampleRun({ status: "running", partial: true, chunksDone: 1, chunksTotal: 8, endedAt: null });
-  const next = sampleRun({ status: "running", partial: true, chunksDone: 2, chunksTotal: 8, endedAt: null });
-  const getRun = jest.fn().mockReturnValueOnce(pending).mockResolvedValue(next);
-  render(<RunSummary api={summaryApi(getRun)} runId="RUN-1" />);
+  const getRun = jest.fn().mockReturnValueOnce(pending).mockResolvedValue(running);
+  const pauseRun = jest.fn(
+    () =>
+      new Promise((resolve) => {
+        resolvePause = resolve;
+      })
+  );
+  render(<RunSummary api={summaryApi(getRun, { pauseRun })} runId="RUN-1" />);
   await flush();
-  expect(getRun).toHaveBeenCalledTimes(1);
 
-  fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+  const refreshing = screen.getByRole("button", { name: "Refreshing…" });
+  expect(refreshing).toBeDisabled();
+  expect(refreshing).toHaveAttribute("aria-busy", "true");
+  fireEvent.click(refreshing);
   await act(async () => {
     jest.advanceTimersByTime(RUN_REFRESH_MS * 4);
   });
@@ -275,14 +287,72 @@ test("does not stack overlapping refresh requests", async () => {
     await Promise.resolve();
     await Promise.resolve();
   });
-  expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
+  const refresh = screen.getByRole("button", { name: "Refresh" });
+  expect(refresh).toBeEnabled();
+  expect(refresh).toHaveAttribute("aria-busy", "false");
 
+  fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+  const busyRefresh = screen.getByRole("button", { name: "Refresh" });
+  expect(busyRefresh).toBeDisabled();
+  expect(busyRefresh).toHaveAttribute("aria-busy", "true");
+  fireEvent.click(busyRefresh);
+  expect(getRun).toHaveBeenCalledTimes(1);
+
+  await act(async () => {
+    resolvePause(paused);
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+  expect(screen.getByRole("button", { name: "Resume" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled();
+});
+
+test("ignores a stale refresh after pause", async () => {
+  jest.useFakeTimers();
+  let resolvePoll;
+  const running = sampleRun({ status: "running", partial: true, chunksDone: 1, chunksTotal: 8, endedAt: null });
+  const stale = sampleRun({
+    status: "running",
+    partial: true,
+    chunksDone: 7,
+    chunksTotal: 8,
+    endedAt: null,
+    errorMessage: "stale failure",
+  });
+  const paused = sampleRun({ status: "paused", partial: true, chunksDone: 2, chunksTotal: 8, endedAt: null });
+  const getRun = jest
+    .fn()
+    .mockResolvedValueOnce(running)
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolvePoll = resolve;
+        })
+    );
+  const pauseRun = jest.fn(async () => paused);
+  render(<RunSummary api={summaryApi(getRun, { pauseRun })} runId="RUN-1" />);
+  await flush();
   await act(async () => {
     jest.advanceTimersByTime(RUN_REFRESH_MS);
   });
-  await flush();
   expect(getRun).toHaveBeenCalledTimes(2);
+
+  fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+  await flush();
+  expect(screen.getByRole("button", { name: "Resume" })).toBeInTheDocument();
   expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
+
+  await act(async () => {
+    resolvePoll(stale);
+    await Promise.resolve();
+    await Promise.resolve();
+    jest.advanceTimersByTime(RUN_REFRESH_MS * 3);
+  });
+  expect(screen.getByRole("button", { name: "Resume" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Pause" })).not.toBeInTheDocument();
+  expect(screen.queryByText("stale failure")).not.toBeInTheDocument();
+  expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
+  expect(getRun).toHaveBeenCalledTimes(2);
 });
 
 test("stops polling when the summary unmounts", async () => {

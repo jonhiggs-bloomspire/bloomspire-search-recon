@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { overallCounts } from "../counts";
 import { labelForRecordType } from "../config";
 import { formatSiebelDateTime } from "../dates";
@@ -23,159 +23,117 @@ function progressText(run) {
   return `Chunks ${run.chunksDone} of ${run.chunksTotal}.${checkpoint}`;
 }
 
-function snapshotRun(run) {
-  if (run == null || typeof run !== "object") {
-    return null;
-  }
-  return JSON.parse(JSON.stringify(run));
-}
-
-function isOpenRun(status) {
-  return status === "running" || status === "paused";
-}
-
 export function RunSummary({ api, runId }) {
   const [run, setRun] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [refreshedAt, setRefreshedAt] = useState(null);
-  const refreshRef = useRef(() => {});
-  const scheduleRef = useRef(() => {});
-  const clearPollRef = useRef(() => {});
+  const requestIdRef = useRef(0);
   const runIdRef = useRef(runId);
-  const epochRef = useRef(0);
-  const statusChangeRef = useRef(false);
+  const runRef = useRef(null);
+  const inFlightRef = useRef(false);
+  const busyRef = useRef(false);
 
   runIdRef.current = runId;
+  runRef.current = run;
+  const status = run && run.id === runId ? run.status : "";
+
+  const applyRun = useCallback((next) => {
+    runRef.current = next;
+    setRun(next);
+    setError("");
+    setRefreshedAt(new Date());
+  }, []);
+
+  const load = useCallback(() => {
+    if (inFlightRef.current || busyRef.current) {
+      return;
+    }
+    const requestedId = runIdRef.current;
+    const requestId = ++requestIdRef.current;
+    inFlightRef.current = true;
+    setLoading(true);
+    api
+      .getRun(requestedId)
+      .then((next) => {
+        if (requestId !== requestIdRef.current || runIdRef.current !== requestedId) {
+          return;
+        }
+        applyRun(next);
+      })
+      .catch((err) => {
+        if (requestId !== requestIdRef.current || runIdRef.current !== requestedId) {
+          return;
+        }
+        setError(err && err.message ? err.message : "Could not refresh the run.");
+      })
+      .finally(() => {
+        if (requestId === requestIdRef.current) {
+          inFlightRef.current = false;
+          setLoading(false);
+        }
+      });
+  }, [api, applyRun]);
 
   useEffect(() => {
-    let cancelled = false;
-    let inFlight = false;
-    let timer = 0;
-    let keepPolling = false;
-    epochRef.current += 1;
-    statusChangeRef.current = false;
-
-    function clearTimer() {
-      if (timer) {
-        clearTimeout(timer);
-        timer = 0;
-      }
-    }
-
-    function armTimer() {
-      clearTimer();
-      if (cancelled || !keepPolling) {
-        return;
-      }
-      timer = setTimeout(() => {
-        timer = 0;
-        load();
-      }, RUN_REFRESH_MS);
-    }
-
-    function schedule(status) {
-      keepPolling = isOpenRun(status);
-      armTimer();
-    }
-
-    // One getRun at a time. An older response is ignored after a newer
-    // refresh, pause, resume, or run change.
-    function load() {
-      if (cancelled || inFlight || statusChangeRef.current) {
-        return;
-      }
-      clearTimer();
-      inFlight = true;
-      const epoch = epochRef.current;
-      const requestedId = runId;
-      api
-        .getRun(requestedId)
-        .then((next) => {
-          if (cancelled || epoch !== epochRef.current || runIdRef.current !== requestedId) {
-            return;
-          }
-          setRun(snapshotRun(next));
-          setError("");
-          setRefreshedAt(new Date());
-          schedule(next && next.status);
-        })
-        .catch((err) => {
-          if (cancelled || epoch !== epochRef.current || runIdRef.current !== requestedId) {
-            return;
-          }
-          setError(err && err.message ? err.message : "Could not refresh the run.");
-          if (keepPolling) {
-            armTimer();
-          }
-        })
-        .finally(() => {
-          inFlight = false;
-        });
-    }
-
     setRun(null);
     setError("");
     setRefreshedAt(null);
-    refreshRef.current = () => {
-      if (cancelled || inFlight || statusChangeRef.current) {
-        return;
-      }
-      load();
-    };
-    scheduleRef.current = (status) => {
-      if (cancelled) {
-        return;
-      }
-      schedule(status);
-    };
-    clearPollRef.current = () => {
-      clearTimer();
-    };
+    runRef.current = null;
+    inFlightRef.current = false;
     load();
-
     return () => {
-      cancelled = true;
-      epochRef.current += 1;
-      clearTimer();
-      refreshRef.current = () => {};
-      scheduleRef.current = () => {};
-      clearPollRef.current = () => {};
+      requestIdRef.current += 1;
+      inFlightRef.current = false;
     };
-  }, [api, runId]);
+  }, [api, runId, load]);
+
+  useEffect(() => {
+    if (status !== "running") {
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      load();
+    }, RUN_REFRESH_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [runId, status, load]);
 
   async function changeStatus(action) {
-    const requestedId = runId;
-    const epoch = epochRef.current + 1;
-    epochRef.current = epoch;
-    statusChangeRef.current = true;
-    clearPollRef.current();
+    const requestedId = runIdRef.current;
+    const requestId = ++requestIdRef.current;
+    inFlightRef.current = false;
+    busyRef.current = true;
+    setLoading(false);
     setBusy(true);
     setError("");
     try {
       const next = await api[action](requestedId);
-      if (epoch !== epochRef.current || runIdRef.current !== requestedId) {
+      if (requestId !== requestIdRef.current || runIdRef.current !== requestedId) {
         return;
       }
-      setRun(snapshotRun(next));
-      setRefreshedAt(new Date());
-      scheduleRef.current(next && next.status);
+      applyRun(next);
     } catch (err) {
-      if (epoch !== epochRef.current || runIdRef.current !== requestedId) {
+      if (requestId !== requestIdRef.current || runIdRef.current !== requestedId) {
         return;
       }
       setError(err.message);
-      scheduleRef.current(run && run.status);
+      setRun((current) => {
+        runRef.current = current;
+        return current;
+      });
     } finally {
-      if (epoch === epochRef.current) {
-        statusChangeRef.current = false;
+      if (requestId === requestIdRef.current) {
+        busyRef.current = false;
         setBusy(false);
       }
     }
   }
 
   function onRefresh() {
-    refreshRef.current();
+    load();
   }
 
   const showProgress = run && (run.status === "running" || run.status === "paused");
@@ -186,8 +144,8 @@ export function RunSummary({ api, runId }) {
       <div className="bspre-summary-head">
         <h2>Run summary</h2>
         <div className="bspre-actions">
-          <button type="button" onClick={onRefresh}>
-            Refresh
+          <button type="button" onClick={onRefresh} disabled={busy || loading} aria-busy={busy || loading}>
+            {loading ? "Refreshing…" : "Refresh"}
           </button>
         </div>
       </div>
