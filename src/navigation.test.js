@@ -46,9 +46,13 @@ test("tab and run links stay on the Siebel view, including findings and compare 
   const setup = screen.getByRole("link", { name: "Setup" });
   const history = screen.getByRole("link", { name: "Run history" });
   const compare = screen.getByRole("link", { name: "Compare" });
-  expect(screen.queryByRole("link", { name: "Summary" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: "Findings" })).not.toBeInTheDocument();
-  [setup, history, compare].forEach(expectLinkStaysOnSiebelView);
+  const summaryTab = screen.getByRole("link", { name: "Summary" });
+  const findingsTab = screen.getByRole("link", { name: "Findings" });
+  expect(summaryTab).not.toHaveAttribute("aria-disabled");
+  expect(findingsTab).not.toHaveAttribute("aria-disabled");
+  expect(summaryTab).not.toHaveClass("bspre-nav-disabled");
+  expect(findingsTab).not.toHaveClass("bspre-nav-disabled");
+  [setup, history, compare, summaryTab, findingsTab].forEach(expectLinkStaysOnSiebelView);
 
   await user.click(history);
   expectStaysOnSiebelView();

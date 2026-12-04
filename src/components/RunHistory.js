@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { findingCount } from "../counts";
 import { labelForRecordType } from "../config";
 import { recordTypesFromRuns } from "../setupRows";
@@ -13,6 +13,15 @@ function displayTime(value) {
 export function RunHistory({ api }) {
   const [runs, setRuns] = useState(null);
   const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState("");
+  const busyRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -35,7 +44,38 @@ export function RunHistory({ api }) {
     };
   }, [api]);
 
+  async function changeStatus(runId, action) {
+    if (busyRef.current) {
+      return;
+    }
+    busyRef.current = true;
+    setBusyId(runId);
+    setError("");
+    try {
+      const updated = await api[action](runId);
+      if (!mountedRef.current) {
+        return;
+      }
+      setRuns((current) => (current || []).map((item) => (item.id === runId ? updated : item)));
+      const next = await api.listRuns();
+      if (!mountedRef.current) {
+        return;
+      }
+      setRuns(next);
+    } catch (err) {
+      if (mountedRef.current) {
+        setError(err.message);
+      }
+    } finally {
+      busyRef.current = false;
+      if (mountedRef.current) {
+        setBusyId("");
+      }
+    }
+  }
+
   const typeColumns = recordTypesFromRuns(runs || []);
+  const columnCount = 6 + typeColumns.length;
 
   return (
     <section data-screen="history">
@@ -58,12 +98,13 @@ export function RunHistory({ api }) {
                   {labelForRecordType(type)}
                 </th>
               ))}
+              <th scope="col">Actions</th>
             </tr>
           </thead>
           <tbody>
             {runs.length === 0 ? (
               <tr>
-                <td colSpan={5 + typeColumns.length}>
+                <td colSpan={columnCount}>
                   <p className="bspre-empty" role="status">
                     No runs yet.
                   </p>
@@ -87,6 +128,26 @@ export function RunHistory({ api }) {
                       {findingCount(run.counts && run.counts[type])}
                     </td>
                   ))}
+                  <td>
+                    {run.status === "running" ? (
+                      <button
+                        type="button"
+                        onClick={() => changeStatus(run.id, "pauseRun")}
+                        disabled={Boolean(busyId)}
+                      >
+                        Pause<span className="bspre-sr"> {run.id}</span>
+                      </button>
+                    ) : null}
+                    {run.status === "paused" ? (
+                      <button
+                        type="button"
+                        onClick={() => changeStatus(run.id, "resumeRun")}
+                        disabled={Boolean(busyId)}
+                      >
+                        Resume<span className="bspre-sr"> {run.id}</span>
+                      </button>
+                    ) : null}
+                  </td>
                 </tr>
               ))
             )}

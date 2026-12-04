@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { overallCounts } from "../counts";
 import { labelForRecordType } from "../config";
+import { formatSiebelDateTime } from "../dates";
 import { RecordTypeBadge, StatusBadge } from "./badges";
 import { HashLink } from "./HashLink";
 import { ErrorNote, LoadingNote } from "./notices";
@@ -15,6 +16,8 @@ const COLUMNS = [
   ["stale", "Stale"],
 ];
 
+export const RUN_REFRESH_MS = 5000;
+
 function progressText(run) {
   const checkpoint = run.lastCheckpoint ? ` Last checkpoint ${run.lastCheckpoint}.` : "";
   return `Chunks ${run.chunksDone} of ${run.chunksTotal}.${checkpoint}`;
@@ -24,39 +27,115 @@ export function RunSummary({ api, runId }) {
   const [run, setRun] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshedAt, setRefreshedAt] = useState(null);
+  const requestIdRef = useRef(0);
+  const runIdRef = useRef(runId);
+  const inFlightRef = useRef(false);
+  const busyRef = useRef(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    setRun(null);
+  runIdRef.current = runId;
+  const status = run && run.id === runId ? run.status : "";
+
+  const applyRun = useCallback((next) => {
+    setRun(next);
     setError("");
+    setRefreshedAt(new Date());
+  }, []);
+
+  const load = useCallback((manual = false) => {
+    if (inFlightRef.current || busyRef.current) {
+      return;
+    }
+    const requestedId = runIdRef.current;
+    const requestId = ++requestIdRef.current;
+    inFlightRef.current = true;
+    setLoading(true);
+    if (manual) {
+      setRefreshing(true);
+    }
     api
-      .getRun(runId)
+      .getRun(requestedId)
       .then((next) => {
-        if (!cancelled) {
-          setRun(next);
+        if (requestId !== requestIdRef.current || runIdRef.current !== requestedId) {
+          return;
         }
+        applyRun(next);
       })
       .catch((err) => {
-        if (!cancelled) {
-          setError(err.message);
+        if (requestId !== requestIdRef.current || runIdRef.current !== requestedId) {
+          return;
+        }
+        setError(err && err.message ? err.message : "Could not refresh the run.");
+      })
+      .finally(() => {
+        if (requestId === requestIdRef.current) {
+          inFlightRef.current = false;
+          setLoading(false);
+          setRefreshing(false);
         }
       });
+  }, [api, applyRun]);
+
+  useEffect(() => {
+    setRun(null);
+    setError("");
+    setRefreshedAt(null);
+    setBusy(false);
+    setRefreshing(false);
+    busyRef.current = false;
+    inFlightRef.current = false;
+    load();
     return () => {
-      cancelled = true;
+      requestIdRef.current += 1;
+      inFlightRef.current = false;
+      busyRef.current = false;
     };
-  }, [api, runId]);
+  }, [api, runId, load]);
+
+  useEffect(() => {
+    if (status !== "running") {
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      load(false);
+    }, RUN_REFRESH_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [runId, status, load]);
 
   async function changeStatus(action) {
+    const requestedId = runIdRef.current;
+    const requestId = ++requestIdRef.current;
+    inFlightRef.current = false;
+    busyRef.current = true;
+    setLoading(false);
+    setRefreshing(false);
     setBusy(true);
     setError("");
     try {
-      const next = await api[action](runId);
-      setRun(next);
+      const next = await api[action](requestedId);
+      if (requestId !== requestIdRef.current || runIdRef.current !== requestedId) {
+        return;
+      }
+      applyRun(next);
     } catch (err) {
+      if (requestId !== requestIdRef.current || runIdRef.current !== requestedId) {
+        return;
+      }
       setError(err.message);
     } finally {
-      setBusy(false);
+      if (requestId === requestIdRef.current) {
+        busyRef.current = false;
+        setBusy(false);
+      }
     }
+  }
+
+  function onRefresh() {
+    load(true);
   }
 
   const showProgress = run && (run.status === "running" || run.status === "paused");
@@ -64,7 +143,15 @@ export function RunSummary({ api, runId }) {
 
   return (
     <section data-screen="summary">
-      <h2>Run summary</h2>
+      <div className="bspre-summary-head">
+        <h2>Run summary</h2>
+        <div className="bspre-actions">
+          <button type="button" onClick={onRefresh} disabled={busy || loading} aria-busy={busy || loading}>
+            {refreshing ? "Refreshing…" : "Refresh"}
+          </button>
+        </div>
+      </div>
+      {refreshedAt ? <p className="bspre-hint">Last refreshed {formatSiebelDateTime(refreshedAt)}</p> : null}
       <ErrorNote>{error}</ErrorNote>
       {run == null && !error ? <LoadingNote>Loading run…</LoadingNote> : null}
       {run ? (

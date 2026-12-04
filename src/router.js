@@ -6,6 +6,12 @@ export function parseHash(hash) {
   if (parts[0] === "history") {
     return { name: "history" };
   }
+  if (parts[0] === "summary") {
+    return { name: "summary" };
+  }
+  if (parts[0] === "findings") {
+    return { name: "findings" };
+  }
   if (parts[0] === "runs" && parts[1] && parts[2] === "findings") {
     return { name: "findings", runId: decodeURIComponent(parts[1]) };
   }
@@ -29,11 +35,17 @@ export function hashFor(route) {
   if (route.name === "history") {
     return "#/history";
   }
-  if (route.name === "summary" && route.runId) {
-    return `#/runs/${encodeURIComponent(route.runId)}`;
+  if (route.name === "summary") {
+    if (route.runId) {
+      return `#/runs/${encodeURIComponent(route.runId)}`;
+    }
+    return "#/summary";
   }
-  if (route.name === "findings" && route.runId) {
-    return `#/runs/${encodeURIComponent(route.runId)}/findings`;
+  if (route.name === "findings") {
+    if (route.runId) {
+      return `#/runs/${encodeURIComponent(route.runId)}/findings`;
+    }
+    return "#/findings";
   }
   if (route.name === "compare") {
     const params = new URLSearchParams();
