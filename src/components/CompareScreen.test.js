@@ -22,6 +22,8 @@ test("shows new, resolved, and still-open findings for two completed runs", asyn
   expect(screen.queryByRole("option", { name: /RUN-1044/ })).not.toBeInTheDocument();
   const detail = screen.getAllByRole("link", { name: /1-IND10/ })[0];
   expect(detail.getAttribute("href")).toContain("/siebel/app/callcenter/enu");
+  expect(detail.getAttribute("href")).toContain("SWERowId0=1-IND10");
+  expect(detail.getAttribute("href")).not.toMatch(/[?&]SWERowId=/);
 });
 
 test("compare from the form navigates and rejects a partial id passed in the hash", async () => {

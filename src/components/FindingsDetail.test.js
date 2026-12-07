@@ -14,7 +14,8 @@ test("pages findings and links each id to Siebel", async () => {
   const link = await screen.findByRole("link", { name: /1-IND10/ });
   expect(link).toHaveTextContent("View detail");
   expect(link.getAttribute("href")).toContain("/siebel/app/callcenter/enu");
-  expect(link.getAttribute("href")).toContain("SWERowId=1-IND10");
+  expect(link.getAttribute("href")).toContain("SWERowId0=1-IND10");
+  expect(link.getAttribute("href")).not.toMatch(/[?&]SWERowId=/);
   expect(link.getAttribute("href")).not.toContain("http");
   expect(screen.getByRole("row", { name: /1-IND10/ })).toHaveTextContent("11/5/2025 11:41:37 AM");
   expect(screen.getByText("Showing 1–5 of 11")).toBeInTheDocument();
