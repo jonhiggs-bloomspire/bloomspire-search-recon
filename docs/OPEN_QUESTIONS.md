@@ -2,7 +2,7 @@
 
 Deployed screen order, responsibilities, and the host applet are in [Siebel setup](SIEBEL_SETUP.md). The remaining items still need a Siebel-side answer. The UI and the contract in [SIEBEL_SERVICE.md](SIEBEL_SERVICE.md) are the current proposal.
 
-1. **View detail names.** Global Search keeps view and applet names in `SIEBEL_DETAIL_VIEWS`. This repo could not read that file. The helper currently uses Contact Detail View / Contact Form Applet, Account Detail View / Account Form Applet, and Opportunity Detail View / Opportunity Form Applet. Replace those strings if Global Search uses different ones. The URL shape stays `/siebel/app/callcenter/enu?SWECmd=GotoView`.
+1. **View detail names.** Resolved. The helper uses Contact Details View (Detail tab) / Contact Form Applet - Child, Account Detail View / Account Profile Applet, and Opportunity Detail - Contacts View / Opportunity Form Applet - Child. The query is `SWECmd=GotoView&SWEView=<view>&SWERF=1&SWEHo=&SWEBU=1&SWEApplet0=<applet>&SWERowId0=<row id>`.
 
 2. **Property set shape.** The contract puts JSON strings in flat property set fields (`Run`, `Runs`, `Findings`, `Compare`, `Csv`), matching the way Global Search wraps `SearchParams`. Confirm the service will do that rather than child property sets. The client accepts a string or an object.
 

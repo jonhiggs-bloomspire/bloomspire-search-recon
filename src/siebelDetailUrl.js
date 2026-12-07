@@ -6,18 +6,23 @@ export const SIEBEL_APP_PATH = "/siebel/app/callcenter/enu";
  */
 export const SIEBEL_DETAIL_VIEWS = {
   Individual: {
-    view: "Contact Detail View",
-    applet: "Contact Form Applet",
+    view: "Contact Details View (Detail tab)",
+    applet: "Contact Form Applet - Child",
   },
   Entity: {
     view: "Account Detail View",
-    applet: "Account Form Applet",
+    applet: "Account Profile Applet",
   },
   Opportunity: {
-    view: "Opportunity Detail View",
-    applet: "Opportunity Form Applet",
+    view: "Opportunity Detail - Contacts View",
+    applet: "Opportunity Form Applet - Child",
   },
 };
+
+// Spaces become "+". Other reserved characters stay percent-encoded.
+function encodeSiebelQueryValue(value) {
+  return encodeURIComponent(value).replace(/%20/g, "+");
+}
 
 /**
  * Same-origin Open UI link for a Siebel row. appBase is a path or origin
@@ -25,16 +30,19 @@ export const SIEBEL_DETAIL_VIEWS = {
  */
 export function siebelDetailUrl(recordType, rowId, appBase) {
   const spec = SIEBEL_DETAIL_VIEWS[recordType];
-  if (!spec || rowId == null || String(rowId).trim() === "") {
+  const id = rowId == null ? "" : String(rowId).trim();
+  if (!spec || !id) {
     return null;
   }
   const prefix = appBase == null ? "" : String(appBase).replace(/\/$/, "");
-  const base = `${prefix}${SIEBEL_APP_PATH}`;
-  const params = new URLSearchParams({
-    SWECmd: "GotoView",
-    SWEView: spec.view,
-    SWEApplet: spec.applet,
-    SWERowId: String(rowId),
-  });
-  return `${base}?${params.toString()}`;
+  const query = [
+    "SWECmd=GotoView",
+    `SWEView=${encodeSiebelQueryValue(spec.view)}`,
+    "SWERF=1",
+    "SWEHo=",
+    "SWEBU=1",
+    `SWEApplet0=${encodeSiebelQueryValue(spec.applet)}`,
+    `SWERowId0=${encodeSiebelQueryValue(id)}`,
+  ].join("&");
+  return `${prefix}${SIEBEL_APP_PATH}?${query}`;
 }
